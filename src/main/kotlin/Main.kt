@@ -90,6 +90,7 @@ fun main(args: Array<String>) {
          )
          
          MagneticSensor.startReading(pi, bcm)
+         Thread.sleep(Long.MAX_VALUE)
       }) {
       return
    }
