@@ -99,6 +99,9 @@ object ProjExamMain {
       
       // Setup temperature readings
       tempSensor = object: SensorInterface<DataPoint>{
+         override val id: String
+            get() = dallases[0].id
+         
          override fun onRead(): DataPoint {
             val r = Dallas18B20.readTemp(dallases[0].id)
             val data = DataPoint(LocalDateTime.now().toMillis(),r)

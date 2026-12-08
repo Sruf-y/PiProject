@@ -1,6 +1,8 @@
 package com.botofan.IOTProjLab
 
+import com.botofan.IOTProjLab.Extrapolator.lastNAverage
 import com.botofan.tryArg
+import com.mongodb.kotlin.client.coroutine.MongoClient
 import com.pi4j.context.Context
 import com.pi4j.io.gpio.digital.DigitalOutput
 import com.pi4j.io.gpio.digital.DigitalOutputConfigBuilder
@@ -10,12 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import com.pi4j.io.gpio.digital.DigitalState.LOW
 import com.pi4j.util.Console
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.InternalSerializationApi
+import org.bson.Document
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlin.math.abs
 import kotlin.text.format
 
 object ProjLabMain {
@@ -83,6 +86,7 @@ object ProjLabMain {
       -nValuesForBadSenzor : how many of the latest values to take into account when determining the bad sensor. Default ${nConsideredForAveragingBadSenzor}
       -windowSize : Size of the window used by the extrapolator out of the available bucket. Default ${extrapolatorWindowSize}
       -badSenzorPoolingSize : How many reads before the bad senzor is decided. Default is ${badSenzorPoolingSize}
+      ${MongoDBUtils.poolLastXFromBucketForDatabaseUpdateArg} : How many points to average from buckets to post to the database. Default is ${MongoDBUtils.poolLastXFromBucketForDatabaseUpdate}
       =====================================================
    """.trimIndent()
       )
@@ -102,6 +106,7 @@ object ProjLabMain {
    var nConsideredForAveragingBadSenzor = 5
    
    fun ProjectLabMain(args:Array<String>){
+      
       if (args.isNotEmpty()) {
          
          if(tryArg(args,"-h","-help", requiredIndex = 0) { index, _->
@@ -163,11 +168,19 @@ object ProjLabMain {
          tryArg(args,"-badSenzorPoolingSize") {index,_->
             badSenzorPoolingSize = maxOf(args[index + 1].toInt(),1)
          }
+         MongoDBUtils.dbTryArg1(args)
       }
       
       scope.launch {
          ServerUtils.serverMain()
       }
+      
+      // on-close hook / on-terminate hook
+      Runtime.getRuntime().addShutdownHook(
+         Thread {
+            MongoDBUtils.mongoClient?.close()
+         }
+      )
       
       try {
          println("=============== Program Start ===============")
@@ -194,6 +207,7 @@ object ProjLabMain {
       } catch (e: Throwable) {
          e.printStackTrace()
       } finally {
+         MongoDBUtils.mongoClient?.close()
          pi.shutdown()
       }
    }
@@ -207,6 +221,8 @@ object ProjLabMain {
       println("Found ${pi.providers().all.size} providers:")
       pi.providers().all.forEach { println("${it.value.id}  ${it.value.type}  ${it.value.javaClass.simpleName}") }
       println("++++++++++++++++++++++++++++++++++++++++++++++")
+      MongoDBUtils.init()
+      println("Initialized database connection")
       // ################## Bucket setup
       
       val dallases = Dallas18B20.sensors()
@@ -215,6 +231,9 @@ object ProjLabMain {
       dallases.forEachIndexed { index,sensor->
          sensors.add(
             object : SensorInterface<DataPoint> {
+               override val id: String = dallases[index].id
+               
+               
                override fun onRead(): DataPoint {
                   val r = Dallas18B20.readTemp(dallases[index].id)
                   if (printTemperatureReadings) {
@@ -283,7 +302,7 @@ object ProjLabMain {
     * */
    var proccessInputsPoolCur = 0
    var badSensorIndex:Int? = null
-   fun proccessInputs() {
+   suspend fun proccessInputs() {
       
       if(proccessInputsPoolCur>=badSenzorPoolingSize){
          
@@ -294,7 +313,15 @@ object ProjLabMain {
          proccessInputsPoolCur +=1
       }
       
-      sendAPIupdate(badSensorIndex)
+      if(MongoDBUtils.pLastXCounter >= MongoDBUtils.pLastXMaxReadings){
+         
+         MongoDBUtils.sendDatabaseUpdate(sensors)
+         
+         MongoDBUtils.pLastXCounter = 0
+      }else{
+         MongoDBUtils.pLastXCounter += 1
+      }
+      sendSiteUpdate(badSensorIndex)
    }
    
    /**
@@ -302,11 +329,11 @@ object ProjLabMain {
     * * Send an api update through a socket.
     * */
    @OptIn(InternalSerializationApi::class)
-   fun sendAPIupdate(badSensorIndex: Int?) {
+   fun sendSiteUpdate(badSensorIndex: Int?) {
       ServerUtils.sendAllUpdates(sensors,badSensorIndex){ bucket->
          Extrapolator.processDegradationCurve(bucket, max_window_size = extrapolatorWindowSize, maxPoints = extrapolatorPoints)
       }
-      
-      
    }
+   
+   
 }

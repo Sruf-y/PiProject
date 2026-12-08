@@ -12,7 +12,8 @@ import com.botofan.IOTProjLab.ProjLabMain
  * */
 fun tryArg(
    args: Array<String>,
-   vararg names: String,requiredIndex:Int = -1,
+   vararg names: String,
+   requiredIndex:Int = -1,
    onFound: (index: Int, name: String) -> Unit
 ): Boolean {
    for (name in names) {

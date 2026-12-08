@@ -32,10 +32,14 @@ dependencies {
     implementation("org.slf4j:slf4j-api:$slf4jVersion")
     implementation("org.slf4j:slf4j-simple:$slf4jVersion")
     
+    // KTOR
     implementation("io.ktor:ktor-server-core:3.1.3")
     implementation("io.ktor:ktor-server-cio:3.1.3")
     implementation("io.ktor:ktor-server-sse:3.1.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    
+    //Mongo DB
+    implementation("org.mongodb:mongodb-driver-kotlin-coroutine:5.6.0")
 }
 
 tasks.test {

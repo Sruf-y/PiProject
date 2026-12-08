@@ -138,7 +138,7 @@ es.onmessage = function(e) { render(JSON.parse(e.data)); };
          val extrapolated = extrapolate(s.bucket)
          serverUpdates.tryEmit(
             json.encodeToString(
-               Series(i, i == badSensorIndex, measured, extrapolated)
+               WebpageSeries(i, i == badSensorIndex, measured, extrapolated)
             )
          )
       }
