@@ -35,6 +35,7 @@ object MongoDBUtils {
    var poolLastXFromBucketForDatabaseUpdate = 5 // how many points of the bucket should it average for the posted value?
    var pLastXCounter = 0 // counter value for bellow
    var pLastXMaxReadings = 5 // after how many reads it should post to the database
+   val pLastXMaxReadingsArg = "-writeAfterXReads"
    val poolLastXFromBucketForDatabaseUpdateArg = "-poolForDatabaseUpdate"
    
    data class TemperatureReading(
@@ -49,6 +50,17 @@ object MongoDBUtils {
       tryArg(args,poolLastXFromBucketForDatabaseUpdateArg) { index,_->
          try {
             poolLastXFromBucketForDatabaseUpdate = maxOf(1,args[index+1].toInt())
+         }catch (ex: Exception){
+            ex.printStackTrace()
+         }
+      }
+   }
+   fun dbTryArg2(
+      args:Array<String>
+   ){
+      tryArg(args,pLastXMaxReadingsArg) { index,_->
+         try {
+            pLastXMaxReadings = maxOf(1,args[index+1].toInt())
          }catch (ex: Exception){
             ex.printStackTrace()
          }

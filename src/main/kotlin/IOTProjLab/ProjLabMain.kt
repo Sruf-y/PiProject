@@ -87,6 +87,7 @@ object ProjLabMain {
       -windowSize : Size of the window used by the extrapolator out of the available bucket. Default ${extrapolatorWindowSize}
       -badSenzorPoolingSize : How many reads before the bad senzor is decided. Default is ${badSenzorPoolingSize}
       ${MongoDBUtils.poolLastXFromBucketForDatabaseUpdateArg} : How many points to average from buckets to post to the database. Default is ${MongoDBUtils.poolLastXFromBucketForDatabaseUpdate}
+      ${MongoDBUtils.pLastXMaxReadingsArg} : How many readings it should wait before posting the bucket average to the database. Default is ${MongoDBUtils.pLastXMaxReadings}
       =====================================================
    """.trimIndent()
       )
@@ -169,6 +170,7 @@ object ProjLabMain {
             badSenzorPoolingSize = maxOf(args[index + 1].toInt(),1)
          }
          MongoDBUtils.dbTryArg1(args)
+         MongoDBUtils.dbTryArg2(args)
       }
       
       scope.launch {
